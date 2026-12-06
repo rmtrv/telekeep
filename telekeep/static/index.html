@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeleKeep — Telegram Media Gallery</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">TK</div>
+        <div>
+          <h1>TeleKeep</h1>
+          <p class="brand-sub">Personal Media Vault</p>
+        </div>
+      </div>
+
+      <div id="bot-pill" class="bot-pill status-unconfigured" title="Click to configure bot">
+        <span class="dot"></span>
+        <span id="bot-pill-text">Bot not configured</span>
+      </div>
+
+      <nav class="nav-section">
+        <div class="nav-heading">Library</div>
+        <button class="nav-item active" data-filter-type="all">
+          <span>🗂️ All Media</span>
+          <span class="count" id="count-all">0</span>
+        </button>
+        <button class="nav-item" data-filter-type="favorite">
+          <span>⭐ Favorites</span>
+          <span class="count" id="count-favorites">0</span>
+        </button>
+      </nav>
+
+      <nav class="nav-section">
+        <div class="nav-heading-row">
+          <span class="nav-heading">Folders</span>
+          <button id="btn-new-category" class="icon-btn" title="New Folder">+</button>
+        </div>
+        <div id="category-list" class="category-list"></div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="storage-line">
+          <span>Storage</span>
+          <strong id="storage-used">0 B</strong>
+        </div>
+        <div class="media-path" id="media-dir-label" title=""></div>
+        <div class="footer-actions">
+          <button id="btn-sync" class="btn btn-secondary btn-sm">↻ Rescan Folders</button>
+          <button id="btn-settings" class="btn btn-secondary btn-sm">⚙ Setup &amp; Bot</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="search-wrap">
+          <input
+            id="search-input"
+            type="search"
+            placeholder="Search saved videos and pictures by title, notes, or source..."
+            autocomplete="off"
+          />
+        </div>
+        <div class="topbar-controls">
+          <select id="sort-select" aria-label="Sort videos">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="largest">Largest file</option>
+            <option value="longest">Longest duration</option>
+            <option value="title">Title A–Z</option>
+          </select>
+          <button id="btn-add-video" class="btn btn-primary">+ Save Media / Link</button>
+        </div>
+      </header>
+
+      <section id="setup-banner" class="setup-banner hidden">
+        <div>
+          <strong>Connect your Telegram Bot in 2 minutes</strong>
+          <p>
+            Once connected, just forward any video from your phone or Telegram Desktop to your bot,
+            and it saves straight into your Linux folders here.
+          </p>
+        </div>
+        <button id="btn-banner-setup" class="btn btn-primary">Open Bot Setup</button>
+      </section>
+
+      <div class="section-header">
+        <div class="section-title-group">
+          <h2 id="view-title">All Media</h2>
+          <span id="view-subtitle" class="muted"></span>
+        </div>
+        <div class="media-type-pills" role="group" aria-label="Filter by media type">
+          <button class="pill-btn active" data-media-type="all">All</button>
+          <button class="pill-btn" data-media-type="video">🎬 Videos</button>
+          <button class="pill-btn" data-media-type="image">🖼️ Pictures</button>
+        </div>
+      </div>
+
+      <section id="video-grid" class="video-grid"></section>
+
+      <div id="empty-state" class="empty-state hidden">
+        <div class="empty-icon">🌿</div>
+        <h3>No media here yet</h3>
+        <p>
+          Forward a video or picture to your Telegram bot, click <strong>+ Save Media / Link</strong>, or drop
+          files into your TeleKeep folders and click <strong>Rescan Folders</strong>.
+        </p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Video Player Modal -->
+  <div id="player-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card modal-player">
+      <button class="modal-close" data-close-modal aria-label="Close">✕</button>
+      <div class="player-layout">
+        <div class="video-stage">
+          <video id="modal-video" controls playsinline preload="metadata"></video>
+          <img id="modal-image" class="hidden" alt="" />
+        </div>
+        <div class="video-details">
+          <label class="field-label">
+            Title
+            <input id="detail-title" type="text" />
+          </label>
+          <label class="field-label">
+            Folder
+            <select id="detail-category"></select>
+          </label>
+          <label class="field-label">
+            Notes
+            <textarea id="detail-notes" rows="4" placeholder="Add personal notes or takeaways..."></textarea>
+          </label>
+          <div class="detail-meta" id="detail-meta"></div>
+          <div class="detail-actions">
+            <button id="detail-fav-btn" class="btn btn-secondary">☆ Favorite</button>
+            <a id="detail-download-link" class="btn btn-secondary" download>⬇ Download</a>
+            <button id="detail-save-btn" class="btn btn-primary">Save Changes</button>
+          </div>
+          <div class="detail-danger">
+            <button id="detail-delete-btn" class="btn btn-danger btn-sm">Delete Item</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Video / Link Modal -->
+  <div id="add-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card modal-narrow">
+      <button class="modal-close" data-close-modal aria-label="Close">✕</button>
+      <h3>Save Media to TeleKeep</h3>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="url">From Video URL</button>
+        <button class="tab-btn" data-tab="upload">Upload Local File</button>
+      </div>
+
+      <form id="form-add-url" class="tab-panel">
+        <label class="field-label">
+          Video URL (YouTube, Vimeo, Reels, etc.)
+          <input id="add-url-input" type="url" placeholder="https://..." required />
+        </label>
+        <label class="field-label">
+          Save to Folder
+          <select id="add-url-category"></select>
+        </label>
+        <label class="field-label">
+          Notes (optional)
+          <input id="add-url-notes" type="text" placeholder="e.g. Breathing exercise or forest walk" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full" id="btn-submit-url">Download &amp; Save</button>
+      </form>
+
+      <form id="form-upload-file" class="tab-panel hidden">
+        <label class="field-label">
+          Choose Video or Picture (.mp4, .mov, .jpg, .png, .webp...)
+          <input id="upload-file-input" type="file" accept="video/*,image/*,.mkv" required />
+        </label>
+        <label class="field-label">
+          Title (optional)
+          <input id="upload-title-input" type="text" placeholder="Leave blank to use filename" />
+        </label>
+        <label class="field-label">
+          Save to Folder
+          <select id="upload-category"></select>
+        </label>
+        <button type="submit" class="btn btn-primary btn-full" id="btn-submit-upload">Upload &amp; Save</button>
+      </form>
+      <p id="add-status-msg" class="status-msg"></p>
+    </div>
+  </div>
+
+  <!-- Settings & Bot Setup Modal -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card modal-narrow">
+      <button class="modal-close" data-close-modal aria-label="Close">✕</button>
+      <h3>Telegram Bot Setup &amp; Settings</h3>
+
+      <div class="guide-box">
+        <strong>Quick 3-step Bot Setup:</strong>
+        <ol>
+          <li>Open Telegram and message <code>@BotFather</code>.</li>
+          <li>Send <code>/newbot</code>, pick a name (e.g. <em>My TeleKeep</em>), and copy the bot token.</li>
+          <li>Paste the token below, click <strong>Save &amp; Connect</strong>, then message your new bot and send <code>/lockme</code>.</li>
+        </ol>
+      </div>
+
+      <form id="form-settings">
+        <label class="field-label">
+          Telegram Bot Token
+          <input id="set-bot-token" type="password" placeholder="123456789:AAH..." autocomplete="off" />
+          <small class="muted" id="set-token-hint"></small>
+        </label>
+        <label class="field-label">
+          Allowed Telegram User IDs (comma-separated, optional)
+          <input id="set-allowed-users" type="text" placeholder="e.g. 123456789 (or use /lockme in Telegram)" />
+        </label>
+        <label class="field-label">
+          Default Save Folder
+          <select id="set-default-category"></select>
+        </label>
+        <label class="field-label">
+          Telegram Bot API Base URL (optional)
+          <input id="set-api-base" type="url" placeholder="https://api.telegram.org" />
+          <small class="muted">Keep default for videos up to 20 MB, or point to a local telegram-bot-api server for up to 2 GB.</small>
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Save &amp; Connect Bot</button>
+      </form>
+      <p id="settings-status-msg" class="status-msg"></p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

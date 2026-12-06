@@ -1,0 +1,11 @@
+[project]
+name = "telekeep"
+version = "0.1.0"
+description = "Personal Telegram video saver and local Linux web gallery"
+requires-python = ">=3.11"
+dependencies = [
+    "aiohttp>=3.9",
+]
+
+[project.scripts]
+telekeep = "telekeep.app:main"
